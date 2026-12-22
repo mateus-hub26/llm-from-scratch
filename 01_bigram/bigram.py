@@ -1,3 +1,4 @@
+import torch
 
 def build_vocab(txt):
     chars = sorted(set(txt))
@@ -33,22 +34,31 @@ def cont_bigram(texto):
             cont_par[par] += 1
     return cont_par
 
+def calc_loss(P, ids):
+    probs = P[ids[:-1], ids[1:]]
+    perda = -torch.log(probs).mean()
+    return perda
+
 if __name__ == "__main__":
     with open("input.txt", encoding="utf-8") as f:
         txt = f.read()
-    import torch
     encode , decode = build_vocab(txt)
-    V = len(sorted(set(txt)))
-    contagens = cont_bigram(txt)
+    V = len(set(txt))
+    ids = torch.tensor(encode(txt))
+    n_treino = int(0.9*len(ids))
+    train_ids = ids[:n_treino]
+    val_ids = ids[n_treino:]
+    
+    contagens = cont_bigram(txt[:n_treino])
     ordenado = sorted(contagens.items(), key=lambda s: s[1], reverse=True)
     N = torch.zeros(V,V, dtype=torch.int32)
 
     for (a,b), n in contagens.items():
         N[encode(a)[0],encode(b)[0]] = n
 
-    P = N.float()
+    P = N.float() + 1
     P = P / P.sum(dim=1, keepdim=True)
-    ids = torch.tensor(encode(txt))
-    probs = P[ids[:-1],ids[1:]]
-    loss = -torch.log(probs).mean()
-    print(loss)
+    print("treino:", calc_loss(P, train_ids))
+    print("validação:", calc_loss(P, val_ids))    
+    probs_val = P[val_ids[:-1], val_ids[1:]]
+    print((probs_val == 0).sum().item(), "de", len(probs_val))
