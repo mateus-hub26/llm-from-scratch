@@ -1,4 +1,6 @@
 import torch
+import torch.nn.functional as F
+import torch.nn as nn
 
 def build_vocab(txt):
     chars = sorted(set(txt))
@@ -39,6 +41,12 @@ def calc_loss(P, ids):
     perda = -torch.log(probs).mean()
     return perda
 
+def softmax(W):
+    W = torch.exp(W)
+    W = W / W.sum(dim = 1, keepdim= True)
+    return W
+
+
 if __name__ == "__main__":
     with open("input.txt", encoding="utf-8") as f:
         txt = f.read()
@@ -58,7 +66,21 @@ if __name__ == "__main__":
 
     P = N.float() + 1
     P = P / P.sum(dim=1, keepdim=True)
-    print("treino:", calc_loss(P, train_ids))
-    print("validação:", calc_loss(P, val_ids))    
-    probs_val = P[val_ids[:-1], val_ids[1:]]
-    print((probs_val == 0).sum().item(), "de", len(probs_val))
+
+    torch.manual_seed(42)
+    model = nn.Embedding(V, V)
+    opt = torch.optim.SGD(model.parameters(), lr = 50)
+    
+    lr = 50
+    x = train_ids[:-1]
+    y = train_ids[1:]
+
+    for passo in range(200):
+        loss = F.cross_entropy(model(x), y)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        if passo % 20 == 0:
+            print(passo, loss.item())
+        
+
