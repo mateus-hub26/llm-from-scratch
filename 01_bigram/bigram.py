@@ -75,12 +75,15 @@ if __name__ == "__main__":
     x = train_ids[:-1]
     y = train_ids[1:]
 
+    batch_size = 4096
+
     for passo in range(200):
-        loss = F.cross_entropy(model(x), y)
+        ix = torch.randint(0, len(x), (batch_size,))
+        logits = model(x[ix])
+        loss = F.cross_entropy(logits,y[ix])
         opt.zero_grad()
         loss.backward()
         opt.step()
         if passo % 20 == 0:
             print(passo, loss.item())
-        
 
