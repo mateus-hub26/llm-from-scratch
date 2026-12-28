@@ -34,18 +34,19 @@ def get_batch(data, batch_size, block_size):
     return x,y
 
 class MLP(nn.Module):
-    def __init__(self, V, block_size, n_emb, n_hidden): 
+    def __init__(self,V ,block_size,n_emb,n_hidden):
         super().__init__()
-        self.embedding = nn.Embedding(V, n_emb)
-        self.oculta = nn.Linear(block_size * n_emb, n_hidden)
-        self.saida = nn.Linear(n_hidden, V)
+        self.embedding = nn.Embedding(V,n_emb)
+        self.oculta = nn.Linear(n_emb * block_size,n_hidden)
+        self.saida = nn.Linear(n_hidden,V)
 
     def forward(self,x):
         x = self.embedding(x)
         x = x.view(x.shape[0],-1)
         x = self.oculta(x)
         x = torch.tanh(x)
-        return self.saida(x)
+        x = self.saida(x)
+        return x
 
 if __name__ == "__main__":
     with open("input.txt", encoding="utf-8") as f:
