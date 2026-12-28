@@ -2,6 +2,38 @@ import torch
 import torch.nn.functional as F
 import torch.nn as nn
 
+
+def build_vocab(txt):
+    chars = sorted(set(txt))
+    stoi = {}
+    itos = {}
+
+    for i, c in enumerate(chars):
+        stoi[c] = i
+        itos[i] = c
+
+    def encode(texto):
+        out = []
+        for caractere in texto:
+            out.append(stoi[caractere])
+        return out
+
+    def decode(numbers):
+        out = []
+        for n in numbers:
+            out.append(itos[n])
+        return "".join(out)
+
+    return encode, decode
+
+def get_batch(data, batch_size, block_size):
+    ix = torch.randint(0, len(data)- block_size, (batch_size,))
+    t = torch.arange(block_size)
+    pos = ix[:, None] + t
+    x = data[pos]
+    y = data[pos + 1]
+    return x,y
+
 class Head(nn.Module):
     def __init__(self,n_emb,head_size,block_size):
         super().__init__()
@@ -79,8 +111,30 @@ class GPT(nn.Module):
         return self.saida(x)       # scores
 
 if __name__ == "__main__":
+    with open("input.txt", encoding="utf-8") as f:
+        txt = f.read()
+    encode, decode = build_vocab(txt)
+    ids =  torch.tensor(encode(txt))
+    n_treino = int(0.9*len(ids)) 
+    train_ids = ids[:n_treino]
+    val_ids = ids[n_treino:]
+    block_size = 8
+    V = len(set(txt))
     torch.manual_seed(42)
-    modelo = GPT(V=65, n_emb=24, n_heads=4, n_blocos=3, block_size=8)
-    x = torch.randint(0, 65, (4, 8))
-    print(modelo(x).shape)
-    print(sum(p.numel() for p in modelo.parameters()))
+    model = GPT(V=V, n_emb=24, n_heads=4, n_blocos=3, block_size=block_size)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+
+    for passo in range(5000):
+        x, y = get_batch(train_ids,batch_size = 256, block_size = block_size)
+        logits = model(x)
+        loss = F.cross_entropy(logits.view(-1, V), y.view(-1))  
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        if(passo % 500 == 0):
+            print("treino:" ,loss.item())
+            with torch.no_grad():
+                xv, yv = get_batch(val_ids, batch_size=2000, block_size=block_size)
+                logitsv = model(xv)
+                loss_val = F.cross_entropy(logitsv.view(-1, V), yv.view(-1))                
+                print("val:", loss_val.item())
