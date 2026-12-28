@@ -54,3 +54,4 @@ if __name__ == "__main__":
     print(torch.allclose(s1[:, :7], s2[:, :7], atol=1e-6))
     print(torch.allclose(s1[:, 7], s2[:, 7], atol=1e-6))
     print(sum(p.numel() for p in mh.parameters()))
+
